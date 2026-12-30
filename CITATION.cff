@@ -1,0 +1,30 @@
+cff-version: 1.2.0
+title: "Deep Stochastic Volatility: Physics-Informed Neural Networks for Derivatives Pricing"
+message: "If you use this software, pre-trained weights, or benchmark protocol in your research, please cite it using the metadata below."
+type: software
+authors:
+  - family-names: Chabane
+    given-names: El Hocine
+    email: el-hocine.chabane@hec.edu
+    affiliation: "HEC Paris"
+repository-code: "https://github.com/hocine-chabane/deep-stochastic-volatility"
+url: "https://github.com/hocine-chabane/deep-stochastic-volatility"
+license: MIT
+version: "1.0.0"
+date-released: "2026-12-30"
+abstract: >-
+  PyTorch implementation and critical empirical audit of Physics-Informed Neural
+  Networks (PINNs) for option pricing PDEs and variational inequalities, covering
+  a dimensionless multi-asset Black-Scholes PINN calibrated on 700 short-dated
+  S&P 500 option quotes, a 2D Heston stochastic volatility PINN, and an
+  American put free-boundary PINN, with reproducible benchmarks and explicit
+  failure-mode analysis.
+keywords:
+  - physics-informed neural networks
+  - quantitative finance
+  - option pricing
+  - stochastic volatility
+  - heston model
+  - american options
+  - pytorch
+  - automatic differentiation

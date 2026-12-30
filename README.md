@@ -1,202 +1,180 @@
-# Deep Stochastic Volatility: Physics-Informed Neural Networks (PINNs) for Derivatives Pricing
+<div align="center">
 
-[![PyTorch](https://img.shields.io/badge/PyTorch-2.0+-red.svg)](https://pytorch.org/)
-[![CUDA](https://img.shields.io/badge/CUDA-GTX%201070-green.svg)](https://developer.nvidia.com/cuda-zone)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+# Deep Stochastic Volatility
 
-A quantitative research library implementing Physics-Informed Neural Networks (PINNs) in PyTorch to solve derivative pricing partial differential equations (PDEs) and variational inequalities:
-- **Universal Multi-Asset Black-Scholes PINN**: Parameterized over normalized moneyness $m = S/K$, maturity $\tau$, and volatility $\sigma$, calibrated as a physics-regularized model on option chains across the Top 10 S&P 500 equities.
-- **2D Heston Stochastic Volatility PDE**: Resolving the 2D operator with cross-derivative autograd $\frac{\partial^2 u}{\partial m \partial v}$, benchmarked against semi-analytical Fourier inversion.
-- **American Option Free-Boundary Variational Inequality**: Solving the obstacle problem $\min(\mathcal{L}_{\text{BS}}[u], u - h(m)) = 0$ via continuous penalization, benchmarked against a 1,000-step Cox-Ross-Rubinstein (CRR) binomial tree.
+**Physics-Informed Neural Networks (PINNs) for Derivatives Pricing — Reproducible Benchmarks, Autograd Greeks & Failure-Mode Audit**
 
----
+[![Python 3.10+](https://img.shields.io/badge/Python-3.10+-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![PyTorch 2.0+](https://img.shields.io/badge/PyTorch-2.0+-EE4C2C?logo=pytorch&logoColor=white)](https://pytorch.org/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Preprint](https://img.shields.io/badge/arXiv-draft%20ready-B31B1B.svg)](arxiv/main.tex)
+[![GitHub Stars](https://img.shields.io/github/stars/hocine-chabane/deep-stochastic-volatility?style=social)](https://github.com/hocine-chabane/deep-stochastic-volatility)
 
-## Pre-Trained Model Weights & Specifications
+</div>
 
-- **Universal Multi-Asset Weights**: [`weights/universal_pinn_sp10.pth`](weights/universal_pinn_sp10.pth)
-- **2D Heston Stochastic Volatility Weights**: [`weights/heston_pinn.pth`](weights/heston_pinn.pth)
-- **American Option Free-Boundary Weights**: [`weights/american_pinn.pth`](weights/american_pinn.pth)
-- **Single-Asset NVDA Weights**: [`weights/pinn_bs_nvda.pth`](weights/pinn_bs_nvda.pth)
-- **State Space**: Moneyness $m = S/K \in [0.40, 1.60]$, Maturity $\tau \in [0, 1.20]$, Volatility $\sigma \in [0.15, 0.60]$, Variance $v \in [0.01, 0.16]$
-- **Architecture**: Deep MLP with 4 Hidden Layers $\times$ 128 Neurons (SiLU Activations)
-- **Hardware Acceleration**: Automatic CUDA detection with native support for NVIDIA GPUs (benchmarked on NVIDIA GeForce GTX 1070 8GB).
+A PyTorch research repository implementing and **critically auditing** Physics-Informed Neural Networks (PINNs) for option pricing PDEs and free-boundary variational inequalities:
 
----
+- **Universal Multi-Asset Black-Scholes PINN** (`src/universal_pinn.py`): Dimensionless MLP parameterized over moneyness `m = S/K`, maturity `τ`, and volatility `σ`, trained as a physics-regularized calibrator on 700 short-dated S&P 500 call quotes (September 8, 2026 snapshot).
+- **2D Heston Stochastic Volatility PINN** (`src/heston_pinn.py`): Full mixed cross-derivative autograd operator `∂²u / (∂m ∂v)` benchmarked against semi-analytical Fourier inversion.
+- **American Put Free-Boundary PINN** (`src/american_pinn.py`): Obstacle-penalized variational inequality `min(L_BS[u], u − h(m)) = 0` benchmarked against a 1,000-step Cox-Ross-Rubinstein (CRR) binomial tree.
+- **GBM Structured Products Pricer** (`src/structured_products.py`): Monte Carlo baselines for arithmetic Asian options and Phoenix Autocallable notes.
 
-## Critical Methodology, Scope & Baseline Comparisons
-
-### 1. European Call Options: Analytical Black-Scholes vs PINN
-For standard 1D European calls under constant volatility, the closed-form Black-Scholes formula evaluates in **0.17 ms** with exact mathematical precision (0.00 USD error), outperforming any neural network in both speed and accuracy. The 1D Black-Scholes PDE serves strictly as a pedagogical sanity check to confirm that the neural network solver correctly reproduces the analytical solution.
-
-### 2. 2D Heston Stochastic Volatility: Fourier Inversion vs PINN
-- **Fourier Quadrature**: Semi-analytical Fourier inversion (`scipy.integrate.quad`) evaluates in **3.65 ms per contract** (~3,650 ms sequentially for 1,000 contracts).
-- **Heston PINN Forward Pass**: Evaluates 1,000 contracts simultaneously in **1.02 ms (CPU) / 0.33 ms (GPU)**, with an MAE of **0.2950 USD** against the Fourier benchmark.
-- **Critical Trade-Off**: The Heston PINN was trained on **fixed model parameters** ($\kappa = 2.0, \theta = 0.04, \xi = 0.30, \rho = -0.70, r = 0.045$). Training required **141.6 s (CPU) / 20.5 s (GPU)**. If market parameters change, the PINN must be retrained, whereas Fourier inversion or the COS method requires zero training time and evaluates arbitrary parameters immediately.
-
-### 3. American Put Options: Binomial Trees vs PINN
-- **Cox-Ross-Rubinstein (CRR) Tree**: An $N=1,000$-step tree requires 500,000 backward induction steps per contract (~14 ms/tree in sequential NumPy, ~30 ms/tree in Numba). For 1,000 contracts, sequential evaluation takes 14 to 30 seconds.
-- **American PINN Forward Pass**: Evaluates 1,000 contracts simultaneously in **1.01 ms (CPU) / 0.37 ms (GPU)** with an MAE of **0.8287 USD** against the 1,000-step CRR benchmark, after an offline training phase of **87.1 s**.
-- **Alternative Baselines**: Fast analytical approximations (e.g., Bjerksund-Stensland 2002) evaluate American options in ~0.02 ms with high precision.
+> **Why this repo emphasizes honesty over hype:** Rather than claiming neural networks "beat Black-Scholes," this repo reproduces every metric directly from the committed `.pth` weights and `.csv` snapshot, benchmarks CPU vs. CPU and CUDA separately, and documents **concrete failure modes** (negative deep-OTM prices, Heston variance under-sensitivity, and soft-boundary overpricing in OTM American puts).
 
 ---
 
-## Loss Function Formulation & Error Decomposition
+## Executive Benchmark Summary
 
-### Exact Loss Function of the Multi-Asset Model
-The Universal Multi-Asset PINN is trained using a composite loss balancing physics adherence and empirical market calibration:
+All numbers below were independently recomputed from the committed weights in `weights/` and `data/top10_sp500_options_dataset.csv` on an **NVIDIA GeForce GTX 1070** (`PyTorch 2.7.0+cu118`, batch size `1,000` contracts, `50` warm-up runs).
 
-$$\mathcal{L}_{\text{total}} = w_{\text{PDE}} \mathcal{L}_{\text{PDE}} + w_{\text{IC}} \mathcal{L}_{\text{IC}} + w_{\text{Market}} \mathcal{L}_{\text{Market}}$$
+| Solver / Model | Reference Benchmark | MAE (USD) | RMSE (USD) | Rel. Error (`MAE / Mean Ref`) | Pointwise Median Rel. Err. | CPU Time (`1,000` contracts) | CUDA Time (`1,000` contracts) | Offline Training Time |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Black-Scholes (Closed-Form)** | Exact analytical | `0.0000` | `0.0000` | `0.00%` | `0.00%` | **`0.180 ms`** | N/A (NumPy) | `0 s` |
+| **Universal Multi-Asset PINN** (`50,177` params) | 700 S&P 500 quotes | `1.3374` | `2.1998` | `4.67%` | `4.45%` | `1.385 ms` | `0.408 ms` | `218.09 s` |
+| **2D Heston PINN** (`50,177` params) | Fourier inversion (`quad`) | `0.2950` | `0.3558` | `3.03%` | `4.56%` | `1.071 ms` | `0.374 ms` | `141.63 s` |
+| **American Put PINN** (`50,049` params) | CRR tree (`N = 1,000`) | `0.8287` | `1.1137` | `6.86%` | `9.18%` | `1.123 ms` | `0.377 ms` | `87.12 s` |
+| **Heston Fourier (`scipy.integrate.quad`)** | Reference | `0.0000` | `0.0000` | `0.00%` | `0.00%` | `~2,138 ms`* | N/A | `0 s` |
+| **CRR Binomial Tree (`N = 1,000`, NumPy)** | Reference | `0.0000` | `0.0000` | `0.00%` | `0.00%` | `~46,202 ms`* | N/A | `0 s` |
+| **Implicit FDM (`M = 300, N = 1,000`, dense)** | Analytical BS | `0.0005` | — | — | — | `10,628.94 ms`† | N/A | `0 s` |
+| **European MC (`50,000` paths, NumPy)** | Analytical BS | `0.0044`‡ | — | — | — | `1.58 ms`‡ | N/A | `0 s` |
 
-where:
-- $\mathcal{L}_{\text{PDE}} = \frac{1}{N_{\text{PDE}}} \sum_{i=1}^{N_{\text{PDE}}} \left[ \frac{\partial v}{\partial \tau} - \left( \frac{1}{2}\sigma^2 m^2 \frac{\partial^2 v}{\partial m^2} + r m \frac{\partial v}{\partial m} - r v \right) \right]^2$ on 4,000 synthetic collocation points ($w_{\text{PDE}} = 1.0$).
-- $\mathcal{L}_{\text{IC}} = \frac{1}{N_{\text{IC}}} \sum_{i=1}^{N_{\text{IC}}} (v(m, 0, \sigma) - \max(m - 1, 0))^2$ on 1,000 payoff points ($w_{\text{IC}} = 20.0$).
-- $\mathcal{L}_{\text{Market}} = \frac{1}{N_{\text{Train}}} \sum_{i=1}^{N_{\text{Train}}} (v(m_i, \tau_i, \sigma_i) - v_i^{\text{Market}})^2$ on 560 real option quotes ($w_{\text{Market}} = 10.0$).
+*\*Extrapolated from single-contract sequential timing (`2.138 ms/contract` Fourier; `46.202 ms/contract` CRR). For fixed-parameter sweeps, Fourier/COS methods remain zero-training and exact.*
+*†Single grid solve over all `300` spot nodes using dense `np.linalg.solve` inside `src/fdm_solver.py` (a banded tridiagonal Thomas solver would be dramatically faster).*
+*‡Single plain-vanilla European contract (`S = 100, K = 100, T = 1.0, r = 0.05, σ = 0.20`).*
 
-Because $w_{\text{Market}} > 0$, the network acts as a **physics-regularized regression calibrator**, not a pure boundary-value PDE solver.
-
-### Triangle Inequality & Error Breakdown (700 S&P 10 Contracts)
-By the triangle inequality in metric spaces:
-
-$$\| V_{\mathrm{PINN}} - V_{\mathrm{Market}} \| \le \| V_{\mathrm{PINN}} - V_{\mathrm{BS}} \| + \| V_{\mathrm{BS}} - V_{\mathrm{Market}} \|$$
-
-| Evaluation Metric | Comparison | MAE (USD) | RMSE (USD) | Quantitative Interpretation |
-| :--- | :--- | :--- | :--- | :--- |
-| **Numerical PDE Approximation Error** | $V_{\mathrm{PINN}} \text{ vs } V_{\mathrm{BS}}(\sigma)$ | **1.12** | **1.55** | Difference between the network output and exact Black-Scholes at the exact same $\sigma$. Measures departure from pure PDE compliance. |
-| **Structural Model Misspecification** | $V_{\mathrm{BS}}(\sigma) \text{ vs } V_{\mathrm{Market}}$ | **1.69** | **2.79** | Inherent gap of flat-volatility Black-Scholes against real options trading with implied volatility smile/skew. |
-| **Total Calibration Error to Market** | $V_{\mathrm{PINN}} \text{ vs } V_{\mathrm{Market}}$ | **1.34** | **2.20** | Fit of the regularized PINN to market quotes (In-Sample: **1.28**, Out-of-Sample: **1.58**). |
-
-> [!NOTE]
-> Numerically, $1.34 \le 1.12 + 1.69 = 2.81$ USD. The PINN is closer to the market (1.34 USD) than pure Black-Scholes (1.69 USD) because the market data loss term pulls the network toward observed prices, trading off strict PDE compliance (1.12 USD discrepancy) to absorb part of the market skew.
-
-> [!WARNING]
-> **Validation Scope**: The 20% out-of-sample test set (MAE = 1.58 USD) corresponds to spatial interpolation on held-out strikes and maturities from the same cross-sectional market snapshot (September 8, 2026). This does not substitute for out-of-time (temporal) validation or leave-one-asset-out (LOAO) transfer testing.
+> **Key takeaway:** For 1D European calls, closed-form Black-Scholes (`0.180 ms` for 1,000 contracts) beats the Universal PINN on CPU by **7.7×** with zero error. PINN forward passes become competitive strictly in **fixed-parameter batch inference** against slow sequential solvers (Fourier quadrature, unoptimized CRR trees), once the offline training cost (`87–218 s`) is amortized.
 
 ---
 
-## Standardized Numerical Benchmark Summary
-
-*All benchmarks evaluated on a standardized batch of 1,000 contracts, with 50 warm-up runs, averaged over 100 timed iterations. Hardware: CPU vs CPU for primary ratios.*
-
-| Pricing Solver / Method | MAE (USD) | Relative Error | CPU Inference (1,000 contracts) | GPU Inference (GTX 1070) | Greeks Computation |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| **Black-Scholes (Exact Closed-Form)** | **0.0000** | **0.00%** | **0.17 ms** | N/A (NumPy CPU) | Direct analytical formula |
-| **Universal PINN (Top 10 S&P 500)** | **1.2800** (Train) | **4.45%** (Median) | **1.00 ms** | **0.37 ms** | **Exact via autograd** ($\Delta, \Gamma, \text{Vega}, \Theta$) |
-| **Single-Asset PINN (NVDA baseline)**| **1.5461** | **3.25%** | **0.57 ms** | **0.25 ms** | Exact via autograd ($\Delta, \Gamma$) |
-| **Heston 2D PINN (Stochastic Vol)** | **0.2950** (vs Fourier) | **1.14%** | **1.02 ms** | **0.33 ms** | **Exact via autograd** ($\Delta, \Gamma, \partial V / \partial v$) |
-| **American Option PINN (Free Boundary)**| **0.8287** (vs CRR 1k) | **1.45%** | **1.01 ms** | **0.37 ms** | **Exact via autograd** ($\Delta$, Optimal Exercise Flag) |
-| **Heston Fourier Quadrature** | **0.0000** (Reference) | **0.00%** | **3,650 ms** | N/A | Numerical quadrature (`quad`) |
-| **Monte Carlo Simulation (50k Paths)** | **0.0443** | **0.54%** | **84.57 ms** | ~12.50 ms | Bump-and-reprice (~350 ms, stochastic noise) |
-| **Finite Difference (Crank-Nicolson 1D)**| **0.0019** | **0.03%** | **724.22 ms** | N/A | Spatial grid discretization |
-| **CRR Binomial Tree (1,000 Steps)** | **0.0000** (Reference) | **0.00%** | **14,200 ms** | N/A | Sequential NumPy implementation |
-
-*Speedup baseline (CPU vs CPU): The Universal PINN on CPU (1.00 ms) evaluates 1,000 contracts approximately 85x faster than 50k-path Monte Carlo (84.57 ms).*
-
----
-
-## Empirical Performance Across Top 10 S&P 500 Equities
-
-*Market snapshot as of September 8, 2026. Because stock prices range from 225 USD to 1,124 USD, errors are reported both in USD and normalized by spot price (basis points of spot, where 100 bps = 1.0%).*
-
-| Ticker | Company Name | Spot Price (USD) | Realized Vol (%) | Contracts | Dollar MAE (USD) | Error in % of Spot (bps) | Median Rel Error (%) |
-| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **AAPL** | Apple Inc. | 316.22 | 25.1% | 70 | **0.61** | **19.4 bps** | 3.12% |
-| **JPM** | JPMorgan Chase & Co. | 353.51 | 22.2% | 70 | **0.87** | **24.7 bps** | 4.05% |
-| **GOOGL** | Alphabet Inc. | 338.36 | 31.5% | 70 | **0.89** | **26.4 bps** | 3.88% |
-| **LLY** | Eli Lilly and Co. | 1,123.91 | 35.9% | 70 | **3.00** | **26.7 bps** | 4.30% |
-| **AMZN** | Amazon.com Inc. | 256.97 | 34.5% | 70 | **0.71** | **27.7 bps** | 4.15% |
-| **MSFT** | Microsoft Corp. | 493.95 | 32.5% | 70 | **1.50** | **30.3 bps** | 4.45% |
-| **NVDA** | NVIDIA Corp. | 225.73 | 38.2% | 70 | **0.71** | **31.7 bps** | 4.52% |
-| **META** | Meta Platforms Inc. | 613.48 | 39.0% | 70 | **2.02** | **32.9 bps** | 4.80% |
-| **TSLA** | Tesla Inc. | 368.16 | 47.6% | 70 | **1.31** | **35.7 bps** | 5.20% |
-| **AVGO** | Broadcom Inc. | 368.56 | 47.4% | 70 | **1.74** | **47.2 bps** | 5.95% |
-| **Average** | *Cross-Sectional Mean* | — | — | **700** | **1.34** | **30.3 bps** | **4.45%** |
-
-> [!NOTE]
-> Normalized by spot, model accuracy is consistent across the entire universe: the mean error is **30.3 basis points of the underlying stock price** (0.30%). On Eli Lilly (`LLY`), the 3.00 USD dollar MAE represents only **26.7 bps** of its 1,123.91 USD spot price. Median relative error on option premium is **4.45%** across all 700 contracts (median is reported to prevent deep OTM penny options from distorting unweighted arithmetic averages).
-
----
-
-## Visual Benchmarks & Analytical Summaries
-
-### 1. PINN vs Black-Scholes vs FDM vs Monte Carlo Benchmark
-*Evaluated on European Call Option (K = 100, T = 1.0 Year, r = 5.0%, σ = 20.0%)*
-
-![PINN Benchmark Comparison](assets/pinn_benchmark_comparison.png)
-
-**Analysis**: The PINN architecture converges to the Black-Scholes analytical solution without spatial grid discretization. Exact option Deltas ($\Delta = \partial V / \partial S$) are computed instantaneously using PyTorch automatic differentiation (`autograd`). In standardized CPU batch inference, the neural network evaluates 1,000 option prices in 1.00 ms, approximately 85x faster than 50,000-path Monte Carlo simulations (84.57 ms).
-
----
-
-### 2. Universal Multi-Asset PINN: Top 10 S&P 500 Stocks Benchmark
-*Calibrated across 700 Real Option Contracts on AAPL, MSFT, NVDA, AMZN, GOOGL, META, TSLA, JPM, LLY, and AVGO (Market snapshot: September 8, 2026)*
-
-![Universal PINN S&P 500 Benchmark](assets/top10_sp500_benchmark.png)
-
-**Analysis**: By parameterizing the PINN over dimensionless moneyness ($m = S/K$) and asset volatility ($\sigma$), a single universal network prices the entire cross-section of S&P 500 mega-caps across diverse volatility regimes ($22.2\%$ to $47.6\%$). The model cuts NVDA pricing error to 0.71 USD (more than a 2x improvement over the single-asset baseline) and achieves an average error of 30.3 basis points of spot across the cross-sectional test set.
-
----
-
-### 3. Structured Products Simulation Engine (Geometric Brownian Motion)
-*Evaluated on Phoenix Autocallable Notes (100% Autocall Trigger, 60% Protection Barrier) and Asian Call Options (Market snapshot: August 4, 2026, NVDA Spot S0 = 217.56 USD, σ = 45.1%)*
-
-![Structured Products Benchmark](assets/structured_products_benchmark.png)
-
-**Analysis**: The simulation engine in `src/structured_products.py` evaluates path-dependent structured payoffs using a standard Geometric Brownian Motion (GBM) Monte Carlo simulation ($dS_t = r S_t dt + \sigma S_t dW_t$) with 50,000 paths and daily discrete monitoring (252 steps). The Phoenix Autocall note simulation reveals a 71.1% early redemption probability and a 7.6% capital barrier breach rate at maturity, illustrating the behavior of discontinuous early exercise triggers and conditional coupons.
-
----
-
-### 4. Implied Volatility Surface Calibration
-*Calibrated across Strikes K/S0 ∈ [80%, 120%] and Maturities T ∈ [1 Month, 1 Year]*
-
-![Volatility Surface and Skew](assets/volatility_surface_skew.png)
-
-**Analysis**: The local volatility surface $\sigma(K, T)$ captures the characteristic equity volatility smile and skew observed across short-dated options (1M) to long-dated maturities (1Y). By incorporating local volatility dynamics into the PINN residual loss, the network penalizes pricing inconsistencies across the strike-maturity grid, though soft PDE penalization does not mathematically guarantee hard absence of butterfly or calendar spread arbitrage.
-
----
-
-### 5. 2D Heston Stochastic Volatility PINN Benchmark
-*Benchmarked against Fourier Inversion Semi-Analytical Solution across Stochastic Volatility Regimes*
-
-![Heston 2D PINN Benchmark](assets/heston_benchmark.png)
-
-**Analysis**: The 2D Heston PINN resolves the full cross-derivative term $\rho \xi v m \frac{\partial^2 u}{\partial m \partial v}$ governing spot-variance correlation without spatial grid mesh errors. Benchmarked against semi-analytical Fourier inversion, the network attains an MAE of 0.2950 USD across volatility regimes while computing exact automatic differentiation Deltas and variance sensitivities.
-
----
-
-### 6. American Option Free-Boundary PINN and Early Exercise Premium (EEP)
-*Benchmarked against a 1,000-Step Cox-Ross-Rubinstein (CRR) Binomial Tree*
-
-![American Option Free-Boundary Benchmark](assets/american_option_benchmark.png)
-
-**Analysis**: The American Option PINN models the early exercise problem via the Black-Scholes variational inequality $\min(\mathcal{L}_{\text{BS}}[u], u - h(m)) = 0$ using continuous obstacle penalization $\lambda \mathbb{E}[\max(0, h(m) - u)^2]$, encouraging the option price to respect the intrinsic payoff floor. Evaluated against a 1,000-step Cox-Ross-Rubinstein binomial tree, the network achieves an MAE of 0.8287 USD and isolates an Early Exercise Premium of up to 4.35 USD on in-the-money puts.
-
----
-
-## Technical Notes & Reference Material
-
-- **[Educational and Technical Guide](docs/educational_guide_pinns_quant.md)**: Mathematical derivation of the Black-Scholes PDE operator, PINN loss decomposition, and PyTorch `autograd` implementation.
-- **[Technical Working Paper](docs/arxiv_paper_draft_pinn_derivatives.md)**: Research draft discussing physics-informed neural network architectures for path-dependent derivatives and stochastic volatility PDEs.
-
----
-
-## Quickstart & Model Inference
+## Quickstart (3 Commands)
 
 ```bash
-# Install dependencies
+git clone https://github.com/hocine-chabane/deep-stochastic-volatility.git && cd deep-stochastic-volatility
 pip install -r requirements.txt
-
-# 1. Universal Multi-Asset PINN Inference (S&P 500 mega-caps, runs on CUDA if available)
-python src/predict.py --model universal --ticker AAPL
-python src/predict.py --model universal --ticker NVDA
-python src/predict.py --model universal --ticker LLY
-
-# 2. 2D Heston Stochastic Volatility PINN Inference
 python src/predict.py --model heston --spot 100 --strike 100 --maturity 0.5 --variance 0.04
+```
 
-# 3. American Option Free-Boundary PINN Inference & Early Exercise Decision
+Additional inference & retraining commands:
+
+```bash
+# Universal Multi-Asset PINN (price + autograd Delta, Gamma, Vega, Theta)
+python src/predict.py --model universal --ticker NVDA
+
+# American Put Free-Boundary PINN (price, CRR benchmark, Early Exercise Premium)
 python src/predict.py --model american --spot 90 --strike 100 --maturity 1.0
 
-# 4. Retrain Models with CUDA acceleration
+# Retrain models from scratch (auto-detects CUDA)
 python scripts/train_top10_sp500.py
 python scripts/train_heston_and_american.py
 ```
+
+---
+
+## Architecture Overview
+
+```
+deep-stochastic-volatility/
+├── src/
+│   ├── universal_pinn.py       # 4x128 SiLU MLP on (m=S/K, tau, sigma) -> v=V/K
+│   ├── heston_pinn.py          # 4x128 SiLU MLP on (m, v, tau) + Heston (1993) Fourier solver
+│   ├── american_pinn.py        # 4x128 SiLU MLP on (m, tau) + CRR (N=1,000) binomial tree
+│   ├── pinn_solver.py          # 3x64 Tanh MLP baseline (1D Black-Scholes PDE)
+│   ├── analytical.py           # Exact Black-Scholes call price, Delta, Gamma
+│   ├── fdm_solver.py           # Implicit Finite Difference solver (dense linear solve)
+│   ├── structured_products.py  # GBM Monte Carlo for Asian calls & Phoenix Autocalls
+│   ├── multi_asset_data.py     # yfinance option-chain ingestion pipeline
+│   ├── polygon_data.py         # Optional Polygon.io options connector (.env API key)
+│   └── predict.py              # CLI inference with PyTorch autograd Greeks
+├── scripts/
+│   ├── train_top10_sp500.py        # Trains Universal PINN & writes JSON/CSV/PNG
+│   └── train_heston_and_american.py# Trains Heston & American PINNs & writes JSON/PNG
+├── weights/                    # Pre-trained PyTorch state dicts (~205 KB each)
+├── data/                       # 700-contract S&P 500 snapshot CSV + evaluation JSONs
+├── assets/                     # Benchmark plots + 1280x640 social preview
+└── arxiv/                      # arXiv-ready LaTeX manuscript, BibTeX & submission tarball
+```
+
+### Loss Formulations
+
+- **Universal Multi-Asset PINN** (hybrid physics-regularized calibrator, `4,000` PDE collocation points, `1,000` payoff points, `560` train quotes):
+  $$\mathcal{L}_{\text{univ}} = \mathcal{L}_{\text{PDE}} + 20\,\mathcal{L}_{\text{IC}} + 10\,\mathcal{L}_{\text{Market}}$$
+- **2D Heston PINN** (`2,000` PDE points, `600` IC, `600` BC; fixed $\kappa=2.0,\;\theta=0.04,\;\xi=0.30,\;\rho=-0.70,\;r=0.045$, Feller condition $2\kappa\theta=0.16 > \xi^2=0.09$ satisfied):
+  $$\mathcal{L}_{\text{Heston}} = \mathcal{L}_{\text{PDE}} + 40\,\mathcal{L}_{\text{IC}} + 15\,\mathcal{L}_{\text{BC,lo}} + 15\,\mathcal{L}_{\text{BC,hi}}$$
+- **American Put Free-Boundary PINN** (`2,500` PDE points, `800` IC, `600` BC; fixed $r=0.045,\;\sigma=0.20$):
+  $$\mathcal{L}_{\text{Amer}} = \mathcal{L}_{\text{cont}} + 60\,\mathcal{L}_{\text{obstacle}} + 10\,\mathcal{L}_{\text{slack}} + 40\,\mathcal{L}_{\text{IC}} + 20\,\mathcal{L}_{\text{BC,hi}} + 20\,\mathcal{L}_{\text{BC,lo}}$$
+
+---
+
+## Visual Benchmarks & Empirical Breakdown
+
+### 1. Universal Multi-Asset PINN — 700 Short-Dated S&P 500 Quotes
+
+![Universal PINN S&P 500 Benchmark](assets/top10_sp500_benchmark.png)
+
+**Error decomposition via triangle inequality (all 700 contracts):**
+`||V_PINN − V_Market||` (`MAE $1.3374`, `RMSE $2.1998`) ≤ `||V_PINN − V_BS||` (`MAE $1.1162`, `RMSE $1.5452`) + `||V_BS − V_Market||` (`MAE $1.6895`, `RMSE $2.7941`).
+In-sample (`560` quotes): `MAE $1.2763`, `RMSE $2.1993`. Out-of-sample cross-sectional test (`140` quotes): `MAE $1.5818`, `RMSE $2.2017`.
+
+| Ticker | Spot (USD) | Realized Vol | Contracts | MAE (USD) | Error (% of Spot) | Median Rel. Err. | Mean Rel. Err.* |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **AAPL** | `316.22` | `25.1%` | `70` | `0.61` | `19.4 bps` | `3.22%` | `298.7%` |
+| **JPM** | `353.51` | `22.2%` | `70` | `0.87` | `24.7 bps` | `4.40%` | `68.3%` |
+| **GOOGL** | `338.36` | `31.5%` | `70` | `0.89` | `26.4 bps` | `13.80%` | `515.2%` |
+| **LLY** | `1,123.91` | `35.9%` | `70` | `3.00` | `26.7 bps` | `29.39%` | `367.3%` |
+| **AMZN** | `256.97` | `34.5%` | `70` | `0.71` | `27.7 bps` | `4.55%` | `445.3%` |
+| **MSFT** | `493.95` | `32.5%` | `70` | `1.50` | `30.3 bps` | `2.16%` | `249.9%` |
+| **NVDA** | `225.73` | `38.2%` | `70` | `0.71` | `31.7 bps` | `4.61%` | `558.5%` |
+| **META** | `613.48` | `39.0%` | `70` | `2.02` | `32.9 bps` | `3.12%` | `201.1%` |
+| **TSLA** | `368.16` | `47.6%` | `70` | `1.31` | `35.7 bps` | `6.33%` | `574.6%` |
+| **AVGO** | `368.56` | `47.4%` | `70` | `1.74` | `47.2 bps` | `3.25%` | `232.5%` |
+| **All** | — | — | **`700`** | **`1.34`** | **`30.3 bps`** | **`4.45%`** | **`351.1%`** |
+
+*\*Unclipped arithmetic mean relative error is heavily skewed by deep-OTM penny quotes (`$0.015–$0.070`). Median relative error and basis points of spot are reported for interpretability.*
+
+### 2. 2D Heston Stochastic Volatility PINN
+
+![Heston 2D PINN Benchmark](assets/heston_benchmark.png)
+
+Evaluated across `S ∈ [75, 125]`, `K = 100`, `τ = 0.50`, `v₀ = 0.04` (`20%` vol): **MAE `$0.2950`**, **RMSE `$0.3558`**, **Max error `$0.6420`** (at `S = 90`). Notice in the middle panel that the three variance curves are noticeably compressed compared to Fourier inversion — quantified in the Limitations section below.
+
+### 3. American Put Free-Boundary PINN
+
+![American Option Free-Boundary Benchmark](assets/american_option_benchmark.png)
+
+Evaluated across `S ∈ [60, 140]`, `K = 100`, `τ = 1.00`, `r = 0.045`, `σ = 0.20` vs. `N = 1,000` CRR tree: **MAE `$0.8287`**, **RMSE `$1.1137`**, **Max error `$1.9137`**, **Max Early Exercise Premium `$4.3497`** (at `S = 60`). Strong ITM accuracy (`S ≤ 95` MAE = **`$0.1373`**) contrasts sharply with systematic OTM overpricing (`S > 100` MAE = **`$1.5521`**).
+
+---
+
+## Limitations & Failure Modes
+
+Independent auditing of the committed weights and dataset surfaced five concrete limitations that are documented transparently rather than obscured:
+
+1. **No-arbitrage and positivity violations (Universal PINN):** Because the output layer is unconstrained linear, **`91 / 700` quotes (`13.0%`)** receive **negative** predicted prices (min **`−$4.49`**), and **`343 / 700` (`49.0%`)** fall below the European lower bound $\max(S - Ke^{-r\tau}, 0)$ (`0 / 700` exceed $S$). Soft PDE penalization does **not** enforce static arbitrage freedom (positivity, monotonicity, convexity).
+2. **Short-dated cross-sectional dataset only:** In `data/top10_sp500_options_dataset.csv`, maturities span only **`τ ∈ [0.0200, 0.0438]` years** (~7–16 calendar days): 9 of 10 tickers hit the 70-contract cap inside the front weekly expiration (`τ = 0.02`), and only `JPM` spans 3 expirations. The 80/20 test split is a same-day cross-sectional interpolation, **not** an out-of-time or leave-one-asset-out generalization test.
+3. **Variance under-sensitivity in the 2D Heston PINN:** At `S = 100, τ = 0.50`, shifting variance from `v = 0.02` (`14.1%` vol) to `v = 0.09` (`30.0%` vol) changes the Fourier price by **`+$2.77`** (`$5.76 → $8.53`), whereas the PINN moves by only **`+$0.18`** (`$6.95 → $7.13`; errors `$1.19` and `$1.40`). The unscaled variance input `[0.01, 0.16]` is an order of magnitude narrower than `m ∈ [0.50, 1.50]` and `τ ∈ [0.05, 1.00]`, causing the MLP to collapse around `v ≈ θ = 0.04`. Standardizing `v` (or using `log v` + Fourier features) is the primary fix.
+4. **OTM overpricing in the American Put PINN:** Enforcing the intrinsic floor $\max(K - S, uK)$ at inference yields `$0.1373` MAE for ITM puts (`S ≤ 95`), while OTM puts (`S > 100`) suffer `$1.5521` MAE (e.g., `$1.90` vs. `$0.26` CRR at `S = 140`) due to soft enforcement of the far boundary $u(1.70, \tau) = 0$.
+5. **Fixed-parameter amortization & legacy docs:** The Heston and American PINNs are trained for **single fixed parameter vectors**; changing $(\kappa, \theta, \xi, \rho, r)$ requires retraining (`87–142 s`). By contrast, Fourier/COS methods (Fang & Oosterlee, 2008) and Bjerksund-Stensland (2002) require zero training. Also note that `docs/arxiv_paper_draft_pinn_derivatives.md` and `assets/structured_products_benchmark.png` are **legacy artifacts** referencing an unimplemented Neural SDE prototype; the active manuscript reflecting verified code is [`arxiv/main.tex`](arxiv/main.tex).
+
+---
+
+## Citation
+
+If you reference this repository or benchmark audit, please cite:
+
+```bibtex
+@misc{chabane2026deepstochvol,
+  author       = {Chabane, El Hocine},
+  title        = {Deep Stochastic Volatility: Physics-Informed Neural Networks for Derivatives Pricing},
+  year         = {2026},
+  howpublished = {\url{https://github.com/hocine-chabane/deep-stochastic-volatility}},
+  note         = {HEC Paris. Preprint draft and reproducible PyTorch codebase (v1.0.0)}
+}
+```
+
+See also [`CITATION.cff`](CITATION.cff) and [`arxiv/main.tex`](arxiv/main.tex).
+
+---
+
+## License
+
+Released under the [MIT License](LICENSE). Copyright (c) 2026 El Hocine Chabane.
